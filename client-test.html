@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket.IO Notification Test</title>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 400px; }
+        h1 { color: #1a73e8; margin-bottom: 1.5rem; font-size: 1.5rem; text-align: center; }
+        #status { padding: 0.8rem; border-radius: 6px; margin-bottom: 1rem; text-align: center; font-weight: bold; }
+        .connected { background: #e6f4ea; color: #1e8e3e; }
+        .disconnected { background: #fce8e6; color: #d93025; }
+        .info-box { background: #e8f0fe; color: #1967d2; padding: 0.8rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.85rem; }
+        #notifications { height: 200px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; border-radius: 6px; background: #fafafa; }
+        .notification { margin-bottom: 8px; padding: 8px; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+        .notification-time { font-size: 0.7rem; color: #666; }
+        .controls { margin-top: 1rem; }
+        input { width: 100%; padding: 0.8rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { width: 100%; padding: 0.8rem; border: none; border-radius: 6px; background: #1a73e8; color: white; cursor: pointer; font-weight: bold; }
+        button:hover { background: #1557b0; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Socket.IO Client</h1>
+        <div id="status" class="status disconnected">Disconnected</div>
+        
+        <div class="info-box">
+            <strong>Strict Isolation:</strong> In this mode, messages you send are only echoed back to your own User ID. Other connected users will NOT see them.
+        </div>
+
+        <div class="controls">
+            <input type="text" id="userIdInput" placeholder="Enter User ID (e.g. user123)" value="user123">
+            <button id="connectBtn">Connect</button>
+        </div>
+
+        <div class="controls" id="messageControls" style="display: none; margin-top: 2rem; border-top: 1px solid #eee; padding-top: 1rem;">
+            <h3>Send Message:</h3>
+            <input type="text" id="messageInput" placeholder="Type 'hello world'...">
+            <button id="sendBtn" style="background: #34a853;">Send Event</button>
+        </div>
+
+        <h3>Messages/Notifications:</h3>
+        <div id="notifications"></div>
+    </div>
+
+    <script>
+        let socket;
+        const statusDiv = document.getElementById('status');
+        const notificationsDiv = document.getElementById('notifications');
+        const userIdInput = document.getElementById('userIdInput');
+        const connectBtn = document.getElementById('connectBtn');
+        const messageControls = document.getElementById('messageControls');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        function connect() {
+            if (socket) socket.disconnect();
+
+            const userId = userIdInput.value.trim();
+            if (!userId) return alert('Please enter a User ID');
+
+            console.log('Connecting to socket server...');
+            
+            // Added explicit transports to match server priority
+            socket = io('http://localhost:3000', {
+                query: { userId },
+                transports: ['websocket', 'polling']
+            });
+
+            socket.on('connect', () => {
+                console.log('Connected! ID:', socket.id);
+                statusDiv.innerText = `Connected as ${userId}`;
+                statusDiv.className = 'status connected';
+                messageControls.style.display = 'block';
+                addNotification('System', `Connected with ID: ${socket.id}`);
+            });
+
+            socket.on('disconnect', (reason) => {
+                console.warn('Disconnected. Reason:', reason);
+                statusDiv.innerText = `Disconnected (${reason})`;
+                statusDiv.className = 'status disconnected';
+                messageControls.style.display = 'none';
+            });
+
+            socket.on('connect_error', (error) => {
+                console.error('Connection Error:', error);
+                addNotification('Error', `Connection failed: ${error.message}`);
+            });
+
+            socket.on('personal_notification', (data) => {
+                console.log('Received personal_notification:', data);
+                addNotification('Personal', data.message);
+            });
+
+            socket.on('message', (data) => {
+                console.log('Received message event:', data);
+                addNotification('Broadcast', data.message);
+            });
+        }
+
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message) return;
+
+            console.log('Emitting testingInput:', message);
+            socket.emit('testingInput', { message });
+            messageInput.value = '';
+        }
+
+        function addNotification(type, message) {
+            const div = document.createElement('div');
+            div.className = 'notification';
+            div.innerHTML = `
+                <strong>[${type}]</strong> ${message}
+                <br><span class="notification-time">${new Date().toLocaleTimeString()}</span>
+            `;
+            notificationsDiv.prepend(div);
+        }
+
+        connectBtn.onclick = connect;
+        sendBtn.onclick = sendMessage;
+        messageInput.onkeypress = (e) => { if (e.key === 'Enter') sendMessage(); };
+    </script>
+</body>
+</html>
