@@ -20,6 +20,23 @@
         input { width: 100%; padding: 0.8rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
         button { width: 100%; padding: 0.8rem; border: none; border-radius: 6px; background: #1a73e8; color: white; cursor: pointer; font-weight: bold; }
         button:hover { background: #1557b0; }
+        .server-time { 
+            background: #fff3e0; 
+            color: #ef6c00; 
+            padding: 0.5rem; 
+            border-radius: 6px; 
+            margin-top: 1rem; 
+            text-align: center; 
+            font-size: 0.9rem; 
+            font-weight: bold;
+            border: 1px solid #ffe0b2;
+        }
+        .pulse { animation: pulse-animation 0.5s ease-out; }
+        @keyframes pulse-animation {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
     </style>
 </head>
 <body>
@@ -29,6 +46,10 @@
         
         <div class="info-box">
             <strong>Strict Isolation:</strong> In this mode, messages you send are only echoed back to your own User ID. Other connected users will NOT see them.
+        </div>
+
+        <div id="serverTimeContainer" class="server-time" style="display: none;">
+            Server Time: <span id="serverTimeDisplay">--:--:--</span>
         </div>
 
         <div class="controls">
@@ -75,6 +96,7 @@
                 statusDiv.innerText = `Connected as ${userId}`;
                 statusDiv.className = 'status connected';
                 messageControls.style.display = 'block';
+                document.getElementById('serverTimeContainer').style.display = 'block';
                 addNotification('System', `Connected with ID: ${socket.id}`);
             });
 
@@ -83,6 +105,7 @@
                 statusDiv.innerText = `Disconnected (${reason})`;
                 statusDiv.className = 'status disconnected';
                 messageControls.style.display = 'none';
+                document.getElementById('serverTimeContainer').style.display = 'none';
             });
 
             socket.on('connect_error', (error) => {
@@ -98,6 +121,15 @@
             socket.on('message', (data) => {
                 console.log('Received message event:', data);
                 addNotification('Broadcast', data.message);
+            });
+
+            socket.on('time', (data) => {
+                const timeEl = document.getElementById('serverTimeDisplay');
+                if (timeEl) {
+                    timeEl.innerText = data.time;
+                    timeEl.classList.add('pulse');
+                    setTimeout(() => timeEl.classList.remove('pulse'), 500);
+                }
             });
         }
 

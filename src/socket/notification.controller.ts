@@ -10,7 +10,7 @@ export class NotificationController {
     @Body() body: { userId: string; message: string; data?: any },
   ) {
     const { userId, message, data } = body;
-    
+
     this.socketService.sendNotificationToUser(userId, {
       message,
       data: data || {},
